@@ -1,339 +1,272 @@
-# Student Cafe - Microservices Architecture
-
-A cloud-native microservices application demonstrating service discovery, API gateway, and container orchestration using Kubernetes, Consul, and Kong for a student cafe ordering system.
-
-## 🏗️ Architecture Overview
-
-```
-Client → Kong API Gateway → Microservices → Kubernetes Service Discovery
-```
-
-### Components
-
-- **Food Catalog Service (Go)** - Menu items and pricing management
-- **Order Service (Go)** - Order processing with service discovery
-- **Cafe UI (React)** - Frontend application for browsing menu and placing orders
-- **Consul** - Service registry and health monitoring (optional)
-- **Kong** - API gateway for external routing and load balancing
-- **Kubernetes** - Container orchestration and service mesh
-
-## 🚀 Quick Start
-
-### Prerequisites
-
-- Docker Desktop
-- Minikube
-- kubectl
-- Helm
-
-### 1. Start Infrastructure
-
-```bash
-# Start minikube
-minikube start
-
-# Configure Docker environment to use minikube's Docker daemon
-eval $(minikube docker-env)
-```
-
-### 2. Install Service Dependencies
-
-```bash
-# Create namespace
-kubectl create namespace student-cafe
-
-# Install Consul (optional - for advanced service discovery)
-helm repo add hashicorp https://helm.releases.hashicorp.com
-helm install consul hashicorp/consul \
-  --set global.name=consul \
-  --set server.replicas=1 \
-  --set ui.enabled=true \
-  --set connectInject.enabled=true \
-  -n student-cafe
-
-# Install Kong API Gateway
-helm repo add kong https://charts.konghq.com
-helm install kong kong/kong \
-  --set ingressController.installCRDs=false \
-  --set admin.enabled=true \
-  -n student-cafe
-```
-
-### 3. Build and Deploy Services
-
-```bash
-# Build Docker images (ensure you're in the minikube docker environment)
-docker build -t food-catalog-service:v1 ./food-catalog-service/
-docker build -t order-service:v1 ./order-service/
-docker build -t cafe-ui:v1 ./cafe-ui/
-
-# Deploy application services to Kubernetes
-kubectl apply -f app-deployment.yaml
-
-# Configure Kong ingress routing
-kubectl apply -f kong-ingress.yaml
-```
-
-### 4. Access Application
-
-```bash
-# Get Minikube IP and Kong proxy port
-minikube ip
-kubectl get service kong-kong-proxy -n student-cafe
-
-# Access the application
-# Example: http://192.168.49.2:30622
-```
-
-## 📁 Project Structure
-
-```
-student-cafe/
-├── food-catalog-service/       # Go microservice for menu management
-│   ├── main.go                # Service implementation with Chi router
-│   ├── go.mod                 # Go module dependencies
-│   ├── go.sum                 # Dependency checksums
-│   └── Dockerfile             # Container image definition
-├── order-service/              # Go microservice for order processing
-│   ├── main.go                # Service with Consul integration
-│   ├── go.mod                 # Go module dependencies
-│   ├── go.sum                 # Dependency checksums
-│   └── Dockerfile             # Container image definition
-├── cafe-ui/                    # React frontend application
-│   ├── src/                   # React source code
-│   ├── public/                # Static assets
-│   ├── package.json           # NPM dependencies
-│   └── Dockerfile             # Multi-stage build for production
-├── app-deployment.yaml         # Kubernetes deployments and services
-├── kong-ingress.yaml          # Kong ingress configuration
-└── minikube                   # Minikube cluster reference
-```
-
-## 🔧 API Endpoints
-
-### Food Catalog Service (Internal: 8080)
-
-- `GET /items` - Retrieve all menu items with pricing
-
-### Order Service (Internal: 8081)
-
-- `POST /orders` - Create new order with item validation
-- `GET /health` - Service health check endpoint
-
-### External API (via Kong Gateway)
-
-- `GET /api/catalog` - Access menu items through API gateway
-- `POST /api/orders` - Submit orders through API gateway
-- `GET /` - Serve React frontend application
-
-## 🎯 Key Features
-
-### Service Discovery
-
-- **Kubernetes Native**: Services communicate using Kubernetes DNS resolution
-- **Consul Integration**: Optional advanced service registry for complex scenarios
-- **Health Monitoring**: Kubernetes readiness and liveness probes
-- **Dynamic Discovery**: Services locate each other automatically
-
-### API Gateway
-
-- **Single Entry Point**: Kong serves as the unified API gateway
-- **Path-Based Routing**: Routes traffic based on URL patterns
-  - `/` → React Frontend
-  - `/api/catalog` → Food Catalog Service
-  - `/api/orders` → Order Service
-- **Load Balancing**: Automatic traffic distribution
-- **Policy Enforcement**: Centralized security and rate limiting
-
-### Container Orchestration
-
-- **Declarative Deployment**: Infrastructure as code with YAML manifests
-- **Auto-scaling**: Horizontal pod autoscaling capabilities
-- **Service Networking**: Automatic service-to-service communication
-- **Health Management**: Automatic restart on failure
-
-## 🏗️ Microservices Patterns Implemented
-
-- ✅ **Service Registry Pattern** - Kubernetes DNS + optional Consul
-- ✅ **API Gateway Pattern** - Kong for external traffic management
-- ✅ **Health Check Pattern** - Kubernetes probes and monitoring
-- ✅ **Service Discovery Pattern** - Dynamic service location
-- ✅ **Container Orchestration** - Kubernetes deployment automation
-- ✅ **Circuit Breaker Pattern** - Graceful failure handling
-- ✅ **Database per Service** - Each service manages its own data
-
-## 🔍 Monitoring & Debugging
-
-### Check Service Health
-
-```bash
-# View all pods status
-kubectl get pods -n student-cafe
-
-# Check specific deployments
-kubectl get deployments -n student-cafe
-
-# View services and endpoints
-kubectl get services -n student-cafe
-kubectl get endpoints -n student-cafe
-```
-
-### Service Logs
-
-```bash
-# Monitor order service logs
-kubectl logs -f deployment/order-deployment -n student-cafe
-
-# Monitor food catalog service logs
-kubectl logs -f deployment/food-catalog-deployment -n student-cafe
-
-# Monitor frontend logs
-kubectl logs -f deployment/cafe-ui-deployment -n student-cafe
-```
-
-### Kong Gateway Monitoring
-
-```bash
-# Access Kong admin API
-kubectl port-forward -n student-cafe svc/kong-kong-manager 8002:8002
-# Visit http://localhost:8002
-
-# Check ingress configuration
-kubectl describe ingress cafe-ingress -n student-cafe
-```
-
-### Test Service Discovery
-
-```bash
-# Exec into order service pod
-kubectl exec -it deployment/order-deployment -n student-cafe -- sh
-
-# Test internal service communication
-curl http://food-catalog-service:8080/items
-
-# Test DNS resolution
-nslookup food-catalog-service
-```
-
-## 🛠️ Development
-
-### Local Development
-
-```bash
-# Run services locally (requires Go installed)
-cd food-catalog-service && go run main.go
-cd order-service && go run main.go
-
-# Run frontend locally (requires Node.js)
-cd cafe-ui && npm install && npm start
-```
-
-### Building and Updating Images
-
-```bash
-# Rebuild after code changes
-eval $(minikube docker-env)  # Ensure using minikube docker
-docker build -t food-catalog-service:v2 ./food-catalog-service/
-docker build -t order-service:v2 ./order-service/
-docker build -t cafe-ui:v2 ./cafe-ui/
-
-# Update image versions in app-deployment.yaml, then:
-kubectl apply -f app-deployment.yaml
-
-# Or force restart deployments
-kubectl rollout restart deployment/food-catalog-deployment -n student-cafe
-kubectl rollout restart deployment/order-deployment -n student-cafe
-kubectl rollout restart deployment/cafe-ui-deployment -n student-cafe
-```
-
-## 🚀 Production Considerations
-
-### Security
-
-- [ ] Implement mTLS between services
-- [ ] Add authentication to API gateway (Kong plugins)
-- [ ] Use Kubernetes network policies for traffic isolation
-- [ ] Secure service-to-service communication
-- [ ] Implement API rate limiting
-
-### Scalability
-
-- [ ] Configure horizontal pod autoscaling (HPA)
-- [ ] Implement database per service pattern
-- [ ] Add persistent volumes for data storage
-- [ ] Configure resource limits and requests
-- [ ] Implement caching strategies
-
-### Observability
-
-- [ ] Add distributed tracing (Jaeger/Zipkin)
-- [ ] Implement metrics collection (Prometheus)
-- [ ] Centralized logging (ELK/EFK stack)
-- [ ] Application performance monitoring (APM)
-- [ ] Custom dashboards (Grafana)
-
-### Reliability
-
-- [ ] Implement circuit breaker pattern
-- [ ] Add retry mechanisms with exponential backoff
-- [ ] Configure timeouts for service calls
-- [ ] Implement bulkhead pattern
-- [ ] Add chaos engineering tests
-
-## 📚 Learning Outcomes
-
-This project demonstrates mastery of:
-
-- ✅ **Microservices Architecture Design** - Decomposition into focused services
-- ✅ **Container Orchestration** - Kubernetes deployment and service management
-- ✅ **Service Discovery** - Both Kubernetes-native and Consul-based approaches
-- ✅ **API Gateway Implementation** - Kong for traffic management
-- ✅ **Cloud-Native Development** - 12-factor app principles
-- ✅ **DevOps Practices** - Infrastructure as code, containerization
-- ✅ **Inter-Service Communication** - HTTP APIs and service mesh concepts
-- ✅ **Health Monitoring** - Probes, logging, and observability
-- ✅ **Fault Tolerance** - Resilience patterns and graceful degradation
-
-## 🧪 Testing the Application
-
-### Functional Testing
-
-1. **Access the Frontend**: Navigate to the Kong gateway URL
-2. **Browse Menu**: Verify food items load correctly
-3. **Add to Cart**: Test shopping cart functionality
-4. **Place Order**: Submit an order and observe the response
-5. **API Testing**: Use curl to test endpoints directly
-
-### Expected Behavior
-
-- ✅ Frontend loads and displays menu items
-- ✅ Services communicate successfully
-- ✅ Orders can be placed through the UI
-- ⚠️ **Intentional Failure**: Order submission may fail as designed to demonstrate error handling
-
-### Test Commands
-
-```bash
-# Test catalog endpoint
-curl http://$(minikube ip):$(kubectl get svc kong-kong-proxy -n student-cafe -o jsonpath='{.spec.ports[0].nodePort}')/api/catalog
-
-# Test order submission
-curl -X POST http://$(minikube ip):$(kubectl get svc kong-kong-proxy -n student-cafe -o jsonpath='{.spec.ports[0].nodePort}')/api/orders \
-  -H "Content-Type: application/json" \
-  -d '{"items":[{"id":"1","name":"Coffee","price":2.5}],"total":2.5}'
-```
-
-## 🤝 Contributing
-
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/amazing-feature`)
-3. Make your changes and test thoroughly
-4. Commit your changes (`git commit -m 'Add amazing feature'`)
-5. Push to the branch (`git push origin feature/amazing-feature`)
-6. Submit a pull request
-
+# Student Cafe - Kubernetes Microservices Application
+
+A microservices-based cafe application deployed on Kubernetes with Kong API Gateway for routing and service discovery.
+
+## Table of Contents
+- [Project Overview](#project-overview)
+- [Architecture](#architecture)
+- [Technologies Used](#technologies-used)
+- [Project Structure](#project-structure)
+- [Setup and Deployment](#setup-and-deployment)
+- [Screenshots](#screenshots)
+- [Challenges Encountered](#challenges-encountered)
+- [Future Improvements](#future-improvements)
 
 ---
 
-**Built with ❤️ for learning cloud-native microservices architecture**
+## Project Overview
+
+This project represents my hands-on experience building and deploying a real-world microservices application using Kubernetes. The goal was to create a functional cafe ordering system where customers can browse a menu and place orders, all while the backend services communicate seamlessly through an API gateway.
+
+The application consists of three main components:
+- **Frontend**: A React-based user interface that lets customers view the food menu and place orders in a clean, intuitive way
+- **Backend Services**: 
+  - Food Catalog Service (written in Go) - this manages all the menu items and their details
+  - Order Service (also in Go) - handles the order processing and talks to the catalog service to validate items
+- **API Gateway**: Kong Ingress Controller acts as the traffic cop, routing requests to the right services
+- **Orchestration**: Kubernetes manages all the containers, ensuring they stay running and can scale when needed
+- **Service Discovery**: Optional Consul integration for dynamic service registration and discovery
+
+---
+
+## Architecture
+
+```
+┌─────────────────┐
+│   React UI      │
+│  (cafe-ui)      │
+└────────┬────────┘
+         │
+         ▼
+┌─────────────────┐
+│  Kong Ingress   │
+│   Controller    │
+└────────┬────────┘
+         │
+    ┌────┴─────┬─────────────────┐
+    ▼          ▼                 ▼
+┌────────┐ ┌──────────┐  ┌──────────────┐
+│Cafe UI │ │  Food    │  │    Order     │
+│Service │ │ Catalog  │  │   Service    │
+│  :80   │ │   :8080  │  │     :8081    │
+└────────┘ └──────────┘  └──────────────┘
+```
+
+### Service Communication
+- **Frontend** → Kong Gateway → Backend Services
+- **Order Service** ↔ **Food Catalog Service** (for item validation)
+- All services run in the `student-cafe` namespace
+
+---
+
+## Technologies Used
+
+### Frontend
+- **React** (v19.1.1) - UI framework
+- **React Scripts** - Build tooling
+- **Nginx** - Production web server (in Docker)
+
+### Backend
+- **Go** (Golang) - Backend services
+- **Chi Router** - HTTP routing
+- **Consul** - Service discovery (optional)
+
+### DevOps & Infrastructure
+- **Docker** - Containerization
+- **Kubernetes** - Container orchestration
+- **Minikube** - Local Kubernetes cluster
+- **Kong** - API Gateway and Ingress Controller
+- **kubectl** - Kubernetes CLI
+
+---
+
+
+## Evedience Proof of Work Done
+
+### 1. React Frontend - Food Menu
+![Food Menu UI](./assets/ui.png)
+
+**What this shows:**
+- The main page customers see when they visit the cafe website
+- Menu items displayed with names and prices (Coffee $2.50, Sandwich $5.00, Muffin $3.25)
+- Clean and simple user interface for easy browsing
+- Users can select items to add to their order
+
+### 2. Successful Order Placement
+![Order Success](./assets/ui_orderplacedsuccessfull.png)
+
+**What this shows:**
+- Order was successfully submitted and processed
+- The system confirmed the order was received
+- Proves that the frontend talks to the backend correctly
+- Shows the complete workflow from UI → Kong → Order Service is working
+
+### 3. Docker Images Built
+**Cafe UI Docker Image:**
+![Cafe UI Docker](./assets/docker_cafeui.png)
+
+**Food Catalog Service Docker Image:**
+![Food Catalog Docker](./assets/docker_food.png)
+
+**Order Service Docker Image:**
+![Order Service Docker](./assets/docker_order.png)
+
+**What this shows:**
+- All three applications are packaged as Docker containers
+- Each image is tagged as version 1 (v1)
+- Images are ready to be deployed to Kubernetes
+- Shows successful containerization of the React app and both Go services
+
+### 4. Kubernetes Pods Running
+![Kubernetes Pods](./assets/kubectl_pods.png)
+
+**What this shows:**
+- All three application pods are running successfully
+- Status shows "Running" which means no errors
+- Each pod has been up and running (shown in the AGE column)
+- Kubernetes successfully deployed all containers in the student-cafe namespace
+
+### 5. Kubernetes Services
+![Kubernetes Services](./assets/kubectl_service.png)
+
+**What this shows:**
+- All three Kubernetes services are created and running
+- Each service has a ClusterIP for internal communication
+- Services expose the correct ports (80 for UI, 8080 for catalog, 8081 for orders)
+- These services allow the pods to communicate with each other inside the cluster
+
+### 6. Consul Service Discovery
+![Consul](./assets/consul.png)
+
+**What this shows:**
+- Consul dashboard showing registered services (optional feature)
+- Services can discover and communicate with each other dynamically
+- Provides health checks and monitoring for services
+- Alternative to Kubernetes' built-in service discovery
+
+--- Journey
+
+### 1. **Building the Applications**
+I started by developing the actual applications before worrying about deployment. For the **frontend**, I built a simple but functional React app that displays menu items in cards and allows users to select items and place orders. The UI needed to be clean and user-friendly, so I focused on making it responsive and easy to navigate.
+
+For the **backend**, I chose Go because of its simplicity and performance. I created two separate microservices:
+- The **Food Catalog Service** simply returns a list of menu items with their prices - nothing fancy, just a straightforward REST API
+- The **Order Service** was more interesting because it needed to receive orders, validate them by checking with the catalog service, and then return a confirmation. This taught me how microservices communicate with each other.
+
+### 2. **Containerizing Everything**
+Once the applications worked locally, I moved on to Docker. This was my first time creating production-ready Dockerfiles, and I learned a lot about multi-stage builds. For the React app, I used one stage to build the application with Node, then copied only the built files to an Nginx container. This dramatically reduced the final image size - pretty cool!
+
+For the Go services, I used `golang:alpine` as the base image to keep things lightweight. The key lesson here was understanding that smaller images mean faster deployments and less storage overhead.
+
+### 3. **Setting Up Kubernetes**
+This was the most challenging part for me. I had to create YAML files for deployments and services. At first, I struggled with understanding the difference between Deployments (which manage pods) and Services (which expose them). 
+
+I organized everything in a dedicated `student-cafe` namespace to keep it separate from other Kubernetes resources. One important detail I learned was setting `imagePullPolicy: IfNotPresent` because my images were built locally in Minikube, not pushed to a registry.
+
+### 4. **Configuring the API Gateway**
+Kong was completely new to me. The idea of an Ingress Controller routing traffic based on URL paths made sense conceptually, but getting it working was tricky. I configured routes so that:
+- Any request to `/` goes to the React UI
+- Requests to `/api/catalog` go to the catalog service
+- Requests to `/api/orders` go to the order service
+
+The `strip-path` annotation was crucial - without it, my backend services were receiving paths like `/api/catalog/items` instead of just `/items`, which broke everything.
+
+### 5. **Service Discovery Exploration**
+I experimented with Consul for service discovery, though this was optional. The idea is that services can register themselves and find other services dynamically. While interesting, I realized that Kubernetes already provides DNS-based service discovery, which was simpler for this use case.
+
+### 6. **Testing the Complete System**
+Finally, I tested everything end-to-end. I used `kubectl get pods` and `kubectl get services` to verify all my components were running. Then I accessed the UI through the browser, placed test orders, and watched the requests flow through Kong to the backend services. Seeing it all work together was incredibly satisfying!
+
+---
+
+## Challenges I Faced (And How I Solved Them)
+
+### 1. **The Great Image Pull Mystery**
+My first major frustration came when Kubernetes kept saying it couldn't find my Docker images, even though I'd just built them! I spent way too long debugging this before discovering that Minikube uses its own Docker daemon. The solution was simple but not obvious - I had to run `minikube docker-env` and then rebuild my images inside Minikube's environment. Lesson learned: local Docker and Minikube Docker are separate worlds!
+
+### 2. **Kong Routing Headaches**
+When I first set up Kong, my backend services were returning 404 errors. After some investigation, I realized Kong was forwarding paths like `/api/catalog/items` to my service, but my Go service only knew about `/items`. The fix was adding the `strip-path: true` annotation, which tells Kong to remove the `/api/catalog` prefix before forwarding. This small detail took me hours to figure out!
+
+### 3. **Services That Couldn't Talk to Each Other**
+Getting the Order Service to communicate with the Food Catalog Service was trickier than I expected. At first, I tried using `localhost`, which obviously didn't work because they're in different containers. Then I learned about Kubernetes DNS - I could simply use `food-catalog-service:8080` as the address, and Kubernetes would resolve it automatically. This was a big "aha!" moment for me.
+
+### 4. **The CORS Nightmare**
+Initially, my React app was getting CORS errors when trying to call the backend APIs. I started going down the rabbit hole of adding CORS headers to my Go services, but then I realized a smarter solution: route everything through Kong. Since all requests now come from the same origin (through the Ingress), CORS isn't an issue. Sometimes the simple solution is the best one!
+
+### 5. **Namespace Confusion**
+I made the mistake of deploying some services in the default namespace and others in `student-cafe`. They couldn't communicate, and I was confused why. Once I understood that Kubernetes isolates namespaces, I moved everything to `student-cafe` and it worked. Pro tip: keep related services in the same namespace unless you have a good reason not to.
+
+### 6. **Bloated Docker Images**
+My first React Docker image was over 1GB! That's when I learned about multi-stage builds. By separating the build stage (which needs Node and all the dev dependencies) from the runtime stage (which only needs Nginx and the static files), I got the image down to around 50MB. The build process takes the same time, but deployments are much faster.
+
+---
+
+## API Endpoints
+
+### Food Catalog Service (Port 8080)
+- `GET /items` - Retrieve all food items
+- `GET /health` - Health check endpoint
+
+### Order Service (Port 8081)
+- `POST /orders` - Create a new order
+  ```json
+  {
+    "item_ids": ["1", "2"]
+  }
+  ```
+- `GET /health` - Health check endpoint
+
+### Through Kong Gateway
+- `GET /api/catalog/items` - Get food menu
+- `POST /api/orders` - Place an order
+- `GET /` - Access the React UI
+
+---
+
+
+
+
+## What I Learned
+
+This project was a massive learning experience for me. Here are the key takeaways:
+
+### Technical Skills
+**Microservices Architecture**: Before this project, I understood microservices conceptually, but actually building them helped me see why they're powerful. Having separate services means I can update the order processing logic without touching the catalog, scale them independently, and use different technologies for each if needed.
+
+**Containerization with Docker**: I learned that Docker isn't just about packaging apps - it's about creating reproducible, portable environments. Multi-stage builds, image optimization, and understanding layers changed how I think about deployments. Every line in a Dockerfile matters for the final image size.
+
+**Kubernetes Orchestration**: This was probably the biggest learning curve. Kubernetes has so many concepts - Pods, Deployments, Services, Ingress, Namespaces - and understanding how they all fit together took time. But now I appreciate how Kubernetes handles scaling, self-healing, and service discovery automatically. It's like having an operations team built into your infrastructure.
+
+**API Gateway Patterns**: Kong taught me why API gateways are essential in microservices. Instead of every client needing to know about multiple service endpoints, Kong provides a single entry point. It also handles cross-cutting concerns like routing, authentication (which I could add later), and rate limiting.
+
+**Service-to-Service Communication**: Understanding how services discover and talk to each other in a distributed system was eye-opening. Kubernetes' built-in DNS, service names as hostnames, and the importance of health checks all came together to create a resilient system.
+
+### Problem-Solving Skills
+I learned to debug distributed systems, which is very different from debugging a monolithic application. When something breaks, it could be the container, the Kubernetes configuration, the networking, or the application code. I got better at:
+- Reading logs from multiple sources (`kubectl logs`, Docker logs)
+- Using `kubectl describe` to understand why pods aren't starting
+- Testing services individually before integrating them
+- Breaking down complex problems into smaller, testable pieces
+
+### DevOps Mindset
+This project showed me why DevOps practices matter. Version control for infrastructure (my YAML files), documentation, and having reproducible builds aren't just nice-to-haves - they're essential. When something breaks, being able to tear everything down and rebuild from scratch is incredibly valuable.
+
+### What Surprised Me
+I was surprised by how much thought goes into naming things and organizing resources. Choosing good service names, organizing files, and using clear labels in Kubernetes makes maintenance so much easier. I was also surprised by how powerful declarative configuration is - describing what I want (in YAML) rather than how to create it (in scripts) feels more robust.
+
+---
+
+## Conclusion
+
+Completing this Student Cafe microservices project has been both challenging and rewarding. What started as a seemingly simple task - building a cafe ordering system - turned into a comprehensive journey through modern cloud-native development practices.
+
+I'm proud of what I've built here: a fully functional, containerized microservices application running on Kubernetes with proper API gateway routing. More importantly, I've gained practical experience with technologies that are fundamental to how modern software is built and deployed at scale.
+
+The challenges I encountered - from Docker image issues to CORS problems to Kong routing configuration - weren't just obstacles; they were valuable learning opportunities. Each problem I solved deepened my understanding of how distributed systems work and how the different pieces fit together.
+
+If I were to continue this project, I'd love to add features like user authentication, persistent storage with a database, monitoring with Prometheus and Grafana, and set up a proper CI/CD pipeline with GitHub Actions. But for now, I'm satisfied with having built a solid foundation that demonstrates the core concepts of microservices architecture.
+
+This practical has shown me that modern software development is as much about infrastructure and orchestration as it is about writing code. The ability to containerize applications, deploy them to Kubernetes, and manage them at scale is an invaluable skill set that I'm excited to continue developing.
+
+Thank you for reviewing my work. I hope this documentation clearly demonstrates my understanding of the concepts and my ability to apply them to build real-world applications.
 
