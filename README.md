@@ -6,11 +6,13 @@ A microservices-based cafe application deployed on Kubernetes with Kong API Gate
 - [Project Overview](#project-overview)
 - [Architecture](#architecture)
 - [Technologies Used](#technologies-used)
-- [Project Structure](#project-structure)
-- [Setup and Deployment](#setup-and-deployment)
-- [Screenshots](#screenshots)
-- [Challenges Encountered](#challenges-encountered)
-- [Future Improvements](#future-improvements)
+- [Evidence Proof of Work Done](#evedience-proof-of-work-done)
+- [Journey](#journey)
+- [Challenges I Faced (And How I Solved Them)](#challenges-i-faced-and-how-i-solved-them)
+- [API Endpoints](#api-endpoints)
+- [What I Learned](#what-i-learned)
+- [Conclusion](#conclusion)
+- [Contact & Repository](#contact--repository)
 
 ---
 
@@ -144,7 +146,9 @@ The application consists of three main components:
 - Provides health checks and monitoring for services
 - Alternative to Kubernetes' built-in service discovery
 
---- Journey
+--- 
+
+## Journey
 
 ### 1. **Building the Applications**
 I started by developing the actual applications before worrying about deployment. For the **frontend**, I built a simple but functional React app that displays menu items in cards and allows users to select items and place orders. The UI needed to be clean and user-friendly, so I focused on making it responsive and easy to navigate.
